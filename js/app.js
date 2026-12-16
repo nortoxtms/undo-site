@@ -117,10 +117,10 @@ function renderHeader(active) {
       </a>
       <nav class="main-nav">${links}</nav>
       <div class="header-actions">
-        <button class="icon-btn" aria-label="Ara">${IC.search}</button>
+        <button class="icon-btn" aria-label="Ara" onclick="openSearch()">${IC.search}</button>
         <a href="account.html?tab=favorites" class="icon-btn" aria-label="Favorilerim">${IC.heart}<span class="cart-count wish-count"></span></a>
         <a href="account.html" class="icon-btn" aria-label="${Auth.isLoggedIn()?'Hesabım':'Giriş Yap'}" title="${Auth.isLoggedIn()?('Merhaba, '+Auth.current().name):'Giriş Yap'}">${IC.user}${Auth.isLoggedIn()?'<span class="acct-dot"></span>':''}</a>
-        <a href="cart.html" class="icon-btn" aria-label="Sepet">${IC.bag}<span class="cart-count"></span></a>
+        <a href="cart.html" class="icon-btn" aria-label="Sepet" onclick="return openCartDrawer(event)">${IC.bag}<span class="cart-count"></span></a>
       </div>
     </div>
   </header>
@@ -128,7 +128,20 @@ function renderHeader(active) {
   <nav class="mobile-nav">
     <button class="close" onclick="toggleMenu(false)" aria-label="Kapat">${IC.close}</button>
     ${mlinks}
-  </nav>`;
+  </nav>
+  <div class="search-scrim" onclick="closeSearch()"></div>
+  <div class="search-panel" id="search-panel" role="dialog" aria-modal="true" aria-label="Ürün ara" data-lenis-prevent>
+    <div class="wrap">
+      <form class="search-bar" onsubmit="event.preventDefault(); goSearch()">
+        ${IC.search}
+        <input id="search-input" type="search" placeholder="Ceket, renk ya da deri türü arayın…" autocomplete="off" aria-label="Arama" oninput="renderSearch(this.value)">
+        <button type="button" class="search-close" onclick="closeSearch()" aria-label="Aramayı kapat">${IC.close}</button>
+      </form>
+      <div class="search-body" id="search-body" aria-live="polite"></div>
+    </div>
+  </div>
+  <div class="cart-scrim" onclick="closeCartDrawer()"></div>
+  <aside class="cart-drawer" id="cart-drawer" role="dialog" aria-modal="true" aria-label="Sepetim" data-lenis-prevent></aside>`;
   const mount = document.getElementById("site-header");
   if (mount) mount.innerHTML = html;
   updateCartCount();
@@ -140,6 +153,144 @@ function toggleMenu(open) {
   document.querySelector(".scrim")?.classList.toggle("open", open);
   document.body.style.overflow = open ? "hidden" : "";
 }
+
+/* ---------- Arama (yazarken sonuç) ---------- */
+function escapeHTML(s) { return String(s).replace(/[&<>"']/g, c => ({ "&":"&amp;", "<":"&lt;", ">":"&gt;", '"':"&quot;", "'":"&#39;" }[c])); }
+// Türkçe karakter ve büyük/küçük harf duyarsız eşleşme: "trenc" → "Trençkot", "suet" → "Süet"
+function norm(s) {
+  return String(s || "").toLocaleLowerCase("tr").replace(/[çğıöşüéâîû]/g, c => ({ ç:"c", ğ:"g", ı:"i", ö:"o", ş:"s", ü:"u", é:"e", â:"a", î:"i", û:"u" }[c]));
+}
+function productHaystack(p) {
+  const cat = p.cat === "kadin" ? "kadın" : p.cat === "erkek" ? "erkek" : "";
+  const colors = p.colors.map(c => LEATHER_TONES[c]?.name || c).join(" ");
+  return norm([p.name, cat, p.material, colors, p.badge || "", p.desc].join(" "));
+}
+function searchProducts(q) {
+  const terms = norm(q).split(/\s+/).filter(Boolean);
+  if (!terms.length) return [];
+  return PRODUCTS
+    .map(p => {
+      const hay = productHaystack(p), name = norm(p.name);
+      if (!terms.every(t => hay.includes(t))) return null;
+      const score = terms.reduce((s, t) => s + (name.includes(t) ? 3 : 1), 0) + p.reviews / 1000;
+      return { p, score };
+    })
+    .filter(Boolean).sort((a, b) => b.score - a.score).map(x => x.p);
+}
+const POPULAR_SEARCHES = ["Biker", "Palto", "Bomber", "Konyak", "Süet", "Kuzu derisi"];
+function searchMini(p) {
+  return `<a class="search-item" href="product.html?id=${p.id}">
+    <img src="${p.images[p.colors[0]]}" alt="" loading="lazy">
+    <span><b>${p.name}</b><small>${p.material} · ${p.colors.length} renk</small><em>${TL(p.price)}</em></span>
+  </a>`;
+}
+function renderSearch(q) {
+  const body = document.getElementById("search-body");
+  if (!body) return;
+  const chips = `<div class="search-chips">${POPULAR_SEARCHES.map(s => `<button type="button" onclick="setSearch('${s}')">${s}</button>`).join("")}</div>`;
+  if (!q.trim()) {
+    const best = PRODUCTS.slice().sort((a, b) => b.reviews - a.reviews).slice(0, 4);
+    body.innerHTML = `<h5>Popüler aramalar</h5>${chips}<h5>En çok tercih edilenler</h5><div class="search-results">${best.map(searchMini).join("")}</div>`;
+    return;
+  }
+  const res = searchProducts(q);
+  const safe = escapeHTML(q.trim());
+  if (!res.length) {
+    body.innerHTML = `<p class="search-empty">“${safe}” için sonuç bulunamadı. Şunlardan birini deneyin:</p>${chips}`;
+    return;
+  }
+  body.innerHTML = `<h5>${res.length} ürün</h5><div class="search-results">${res.slice(0, 6).map(searchMini).join("")}</div>
+    <a class="search-all" href="shop.html?q=${encodeURIComponent(q.trim())}">“${safe}” için tüm sonuçları gör ${IC.arrow}</a>`;
+}
+function setSearch(s) { const i = document.getElementById("search-input"); if (i) { i.value = s; i.focus(); } renderSearch(s); }
+function goSearch() {
+  const q = document.getElementById("search-input")?.value.trim();
+  if (!q) return;
+  const res = searchProducts(q);
+  location.href = res.length === 1 ? `product.html?id=${res[0].id}` : `shop.html?q=${encodeURIComponent(q)}`;
+}
+function openSearch() {
+  document.body.classList.add("search-open");
+  document.body.style.overflow = "hidden";
+  const i = document.getElementById("search-input");
+  renderSearch(i ? i.value : "");
+  setTimeout(() => i && i.focus(), 60);
+}
+function closeSearch() {
+  document.body.classList.remove("search-open");
+  document.body.style.overflow = "";
+}
+document.addEventListener("keydown", e => {
+  if (e.key === "Escape" && document.body.classList.contains("search-open")) closeSearch();
+  const typing = /input|textarea|select/i.test(document.activeElement?.tagName || "");
+  if (e.key === "/" && !typing) { e.preventDefault(); openSearch(); }
+});
+
+/* ---------- Yan panel sepet (sayfa değiştirmeden) ---------- */
+function bumpCart() {
+  document.querySelectorAll('.header-actions a[href="cart.html"]').forEach(a => { a.classList.remove("bump"); void a.offsetWidth; a.classList.add("bump"); });
+}
+function renderCartDrawer(added) {
+  const el = document.getElementById("cart-drawer");
+  if (!el) return;
+  const items = Cart.read(), count = Cart.count(), sub = Cart.subtotal();
+  const isAdded = i => added && i.id === added.id && i.color === added.color && i.size === added.size;
+  const head = `
+    <div class="cd-head">
+      <h3>${added ? `${IC.check} Sepete eklendi` : "Sepetim"} <small>${count ? `${count} ürün` : ""}</small></h3>
+      <button type="button" class="cd-close" onclick="closeCartDrawer()" aria-label="Sepeti kapat">${IC.close}</button>
+    </div>`;
+  if (!items.length) {
+    el.innerHTML = head + `<div class="cd-empty">${IC.bag}<p>Sepetiniz şu an boş.</p>
+      <a href="shop.html?cat=kadin" class="btn btn-outline btn-block">Kadın</a>
+      <a href="shop.html?cat=erkek" class="btn btn-outline btn-block">Erkek</a></div>`;
+    return;
+  }
+  el.innerHTML = head + `
+    <div class="cd-items">${items.map((i, idx) => `
+      <div class="cd-item ${isAdded(i) ? "is-added" : ""}">
+        <a href="product.html?id=${i.id}&color=${i.color}" class="cd-thumb"><img src="${i.img}" alt=""></a>
+        <div class="cd-info">
+          <a href="product.html?id=${i.id}&color=${i.color}" class="cd-name">${i.name}</a>
+          <span class="cd-var">${i.colorName} · Beden ${i.size}</span>
+          <div class="cd-row">
+            <div class="qty-stepper sm">
+              <button type="button" onclick="drawerQty(${idx},-1)" aria-label="Azalt">−</button>
+              <input value="${i.qty}" readonly aria-label="Adet">
+              <button type="button" onclick="drawerQty(${idx},1)" aria-label="Arttır">+</button>
+            </div>
+            <span class="cd-price">${TL(i.price * i.qty)}</span>
+          </div>
+        </div>
+        <button type="button" class="cd-remove" onclick="drawerRemove(${idx})" aria-label="${i.name} ürününü kaldır">${IC.trash}</button>
+      </div>`).join("")}
+    </div>
+    <div class="cd-foot">
+      <div class="cd-total"><span>Ara toplam</span><b>${TL(sub)}</b></div>
+      <p class="cd-ship">${IC.truck} Ücretsiz ve sigortalı kargo · 14 gün içinde kolay iade</p>
+      <a href="checkout.html" class="btn btn-solid btn-block">Güvenli Ödemeye Geç</a>
+      <div class="cd-links"><a href="cart.html">Sepeti görüntüle</a><button type="button" onclick="closeCartDrawer()">Alışverişe devam et</button></div>
+      <div class="cd-trust">${IC.shield}<span>256-bit SSL · 3D Secure ile güvenli ödeme</span></div>
+    </div>`;
+}
+function openCartDrawer(e, added) {
+  const page = document.body.dataset.page;
+  if (page === "cart" || page === "checkout") return true;  // bu sayfalarda normal bağlantı
+  if (e) e.preventDefault();
+  closeSearch();
+  renderCartDrawer(added);
+  document.body.classList.add("cart-open");
+  document.body.style.overflow = "hidden";
+  setTimeout(() => document.querySelector(".cd-close")?.focus(), 80);
+  return false;
+}
+function closeCartDrawer() {
+  document.body.classList.remove("cart-open");
+  document.body.style.overflow = "";
+}
+function drawerQty(idx, d) { const items = Cart.read(); if (!items[idx]) return; Cart.setQty(idx, items[idx].qty + d); renderCartDrawer(); }
+function drawerRemove(idx) { Cart.remove(idx); renderCartDrawer(); }
+document.addEventListener("keydown", e => { if (e.key === "Escape" && document.body.classList.contains("cart-open")) closeCartDrawer(); });
 
 function renderFooter() {
   const html = `
@@ -203,29 +354,59 @@ function starHTML(rating) {
 function swatchDots(colors) {
   return colors.map(c => `<span class="swatch" style="background:${LEATHER_TONES[c].hex}" title="${LEATHER_TONES[c].name}"></span>`).join("");
 }
-function productCard(p) {
-  const img = p.images[p.colors[0]];
+/* Kart: üzerine gelince ikinci renk; renk noktası tıklanınca kart o renge geçer;
+   "hızlı ekle" beden sorar (yanlış beden siparişini önler) */
+function productCard(p, prefColor) {
+  const c0 = p.colors.includes(prefColor) ? prefColor : p.colors[0];
+  const c1 = p.colors.find(c => c !== c0);
   return `
-  <article class="product-card">
+  <article class="product-card" data-id="${p.id}" data-color="${c0}">
     <div class="thumb">
       ${p.badge ? `<span class="badge">${p.badge}</span>` : ""}
       <button class="wish ${(typeof Wishlist!=="undefined"&&Wishlist.has(p.id))?'active':''}" data-id="${p.id}" aria-label="Favorilere ekle" onclick="event.preventDefault();toggleWish('${p.id}')">${IC.heart}</button>
-      <a href="product.html?id=${p.id}"><img src="${img}" alt="${p.name}" loading="lazy"></a>
-      <div class="quick-add"><button class="btn btn-solid btn-sm btn-block" onclick="quickAdd('${p.id}')">Sepete Ekle</button></div>
+      <a class="thumb-link" href="product.html?id=${p.id}&color=${c0}">
+        <img class="img-main" src="${p.images[c0]}" alt="${p.name}" loading="lazy">
+        ${c1 ? `<img class="img-alt" src="${p.images[c1]}" alt="" aria-hidden="true" loading="lazy">` : ""}
+      </a>
+      <button class="qa-toggle" type="button" aria-label="Hızlı sepete ekle" onclick="toggleQuick(this)">${IC.bag}</button>
+      <div class="quick-add">
+        <span class="qa-label">Beden seçin · <em>${LEATHER_TONES[c0].name}</em></span>
+        <div class="qa-sizes">${p.sizes.map(s => `<button type="button" onclick="quickAdd('${p.id}','${s}',this)">${s}</button>`).join("")}</div>
+      </div>
     </div>
     <div class="product-info">
-      <h3><a href="product.html?id=${p.id}">${p.name}</a></h3>
+      <h3><a href="product.html?id=${p.id}&color=${c0}">${p.name}</a></h3>
       <div class="product-meta">
         <span class="price">${p.old?`<span class="old">${TL(p.old)}</span>`:""}${TL(p.price)}</span>
-        <span class="swatch-row">${swatchDots(p.colors)}</span>
+        <span class="swatch-row">${p.colors.map(c => `<button type="button" class="swatch ${c===c0?'active':''}" style="background:${LEATHER_TONES[c].hex}" title="${LEATHER_TONES[c].name}" aria-label="${LEATHER_TONES[c].name}" onclick="cardColor(this,'${c}')"></button>`).join("")}</span>
       </div>
     </div>
   </article>`;
 }
-function quickAdd(id) {
+function cardColor(btn, c) {
+  const card = btn.closest(".product-card");
+  const p = PRODUCTS.find(x => x.id === card.dataset.id);
+  card.dataset.color = c;
+  card.classList.add("picked");
+  card.querySelector(".img-main").src = p.images[c];
+  card.querySelectorAll(".swatch").forEach(s => s.classList.toggle("active", s === btn));
+  card.querySelectorAll("a[href^='product.html']").forEach(a => a.href = `product.html?id=${p.id}&color=${c}`);
+  const lbl = card.querySelector(".qa-label em"); if (lbl) lbl.textContent = LEATHER_TONES[c].name;
+}
+function toggleQuick(btn) {
+  const card = btn.closest(".product-card");
+  document.querySelectorAll(".product-card.qa-open").forEach(c => { if (c !== card) c.classList.remove("qa-open"); });
+  card.classList.toggle("qa-open");
+}
+function quickAdd(id, size, btn) {
   const p = PRODUCTS.find(x=>x.id===id);
-  Cart.add({ id: p.id, name: p.name, price: p.price, color: p.colors[0], colorName: LEATHER_TONES[p.colors[0]].name, size: p.sizes[Math.floor(p.sizes.length/2)], qty: 1, img: p.images[p.colors[0]] });
-  toast(`${p.name} sepete eklendi`);
+  const card = btn && btn.closest(".product-card");
+  const color = (card && card.dataset.color) || p.colors[0];
+  if (!size) { location.href = `product.html?id=${p.id}&color=${color}`; return; }
+  Cart.add({ id: p.id, name: p.name, price: p.price, color, colorName: LEATHER_TONES[color].name, size, qty: 1, img: p.images[color] });
+  if (card) card.classList.remove("qa-open");
+  bumpCart();
+  openCartDrawer(null, { id: p.id, color, size });
 }
 
 /* ---------- Reveal on scroll ---------- */
@@ -271,24 +452,37 @@ function initHome() {
 }
 
 /* ---- SHOP LISTING ---- */
-const ShopState = { cat:"all", colors:new Set(), materials:new Set(), maxPrice: 25000, sort:"pop" };
+const ShopState = { cat:"all", colors:new Set(), materials:new Set(), maxPrice: 25000, sort:"pop", q:"", style:"" };
+/* Hızlı filtre çipleri — ürün adı/tipinden türetilir, panelden eklenen ürünlerde de çalışır */
+const STYLES = [
+  { k:"biker",   l:"Biker & Moto",       f:p=>/biker|moto|racer/i.test(p.name) },
+  { k:"bomber",  l:"Bomber & Aviator",   f:p=>/bomber|aviator/i.test(p.name) },
+  { k:"palto",   l:"Palto & Trençkot",   f:p=>p.type==="coat" || /palto|trenç/i.test(p.name) },
+  { k:"yelek",   l:"Yelek & Gömlek",     f:p=>p.type==="vest" },
+  { k:"yeni",    l:"Yeni",               f:p=>p.badge==="Yeni" },
+  { k:"indirim", l:"İndirimde",          f:p=>!!p.old },
+];
 function initShop() {
   const grid = document.getElementById("shop-grid");
   if (!grid) return;
   const urlCat = qs("cat");
   if (urlCat) ShopState.cat = urlCat;
+  ShopState.q = (qs("q") || "").trim();
+  if (STYLES.some(s=>s.k===qs("style"))) ShopState.style = qs("style");
 
   // title
   const titles = { all:"Tüm Koleksiyon", kadin:"Kadın Deri Ceket", erkek:"Erkek Deri Ceket", aksesuar:"Aksesuar" };
   const titleEl = document.getElementById("shop-title");
   const crumbEl = document.getElementById("shop-crumb");
-  if (titleEl) titleEl.textContent = titles[ShopState.cat] || "Koleksiyon";
-  if (crumbEl) crumbEl.textContent = titles[ShopState.cat] || "Koleksiyon";
+  const title = ShopState.q ? `“${ShopState.q}” için sonuçlar` : (titles[ShopState.cat] || "Koleksiyon");
+  if (titleEl) titleEl.textContent = title;
+  if (crumbEl) crumbEl.textContent = ShopState.q ? "Arama" : title;
+  if (ShopState.q) { const si = document.getElementById("search-input"); if (si) si.value = ShopState.q; }
 
   // build color filter dynamically
   const allColors = [...new Set(PRODUCTS.flatMap(p=>p.colors))];
   const colorMount = document.getElementById("filter-colors");
-  if (colorMount) colorMount.innerHTML = allColors.map(c=>`<span class="color-dot" style="background:${LEATHER_TONES[c].hex}" title="${LEATHER_TONES[c].name}" data-color="${c}" onclick="toggleColor('${c}',this)"></span>`).join("");
+  if (colorMount) colorMount.innerHTML = allColors.map(c=>`<span class="color-dot" style="background:${LEATHER_TONES[c].hex}" title="${LEATHER_TONES[c].name}" data-color="${c}" onclick="toggleColor('${c}')"></span>`).join("");
 
   // category filter list
   const catMount = document.getElementById("filter-cats");
@@ -301,46 +495,90 @@ function initShop() {
   renderShop();
 }
 function setCat(k, el) { ShopState.cat=k; document.querySelectorAll("[data-cat]").forEach(x=>{x.classList.remove("active"); x.querySelector("input").checked=false;}); el.classList.add("active"); el.querySelector("input").checked=true; renderShop(); }
-function toggleColor(c, el) { if (ShopState.colors.has(c)) ShopState.colors.delete(c); else ShopState.colors.add(c); el.classList.toggle("active"); renderShop(); }
-function toggleMaterial(m, el) { if (ShopState.materials.has(m)) ShopState.materials.delete(m); else ShopState.materials.add(m); el.classList.toggle("active"); renderShop(); }
-function setMaxPrice(v) { ShopState.maxPrice=+v; document.getElementById("price-val").textContent=TL(+v); renderShop(); }
-function renderShop() {
+function toggleColor(c) {
+  if (ShopState.colors.has(c)) ShopState.colors.delete(c); else ShopState.colors.add(c);
+  document.querySelectorAll(`.color-dot[data-color="${c}"]`).forEach(d => d.classList.toggle("active", ShopState.colors.has(c)));
+  renderShop();
+}
+function setStyle(k) { ShopState.style = ShopState.style === k ? "" : k; renderShop(); syncShopURL(); }
+function clearQuery() { ShopState.q = ""; const t = document.getElementById("shop-title"); if (t) t.textContent = "Tüm Koleksiyon"; const c = document.getElementById("shop-crumb"); if (c) c.textContent = "Tüm Koleksiyon"; renderShop(); syncShopURL(); }
+function syncShopURL() {
+  const u = new URLSearchParams();
+  if (ShopState.cat !== "all") u.set("cat", ShopState.cat);
+  if (ShopState.q) u.set("q", ShopState.q);
+  if (ShopState.style) u.set("style", ShopState.style);
+  history.replaceState(null, "", "shop.html" + (u.toString() ? "?" + u : ""));
+}
+/* Bir filtre dışında diğer tüm filtreler uygulanmış liste (çip sayıları için) */
+function baseList(skipStyle) {
   let list = PRODUCTS.slice();
   if (ShopState.cat!=="all" && ["kadin","erkek"].includes(ShopState.cat)) list = list.filter(p=>p.cat===ShopState.cat);
   else if (ShopState.cat==="aksesuar") list = [];
+  if (ShopState.q) { const ids = new Set(searchProducts(ShopState.q).map(p=>p.id)); list = list.filter(p=>ids.has(p.id)); }
   if (ShopState.colors.size) list = list.filter(p=>p.colors.some(c=>ShopState.colors.has(c)));
   if (ShopState.materials.size) list = list.filter(p=>ShopState.materials.has(p.material));
   list = list.filter(p=>p.price<=ShopState.maxPrice);
+  if (!skipStyle && ShopState.style) { const st = STYLES.find(s=>s.k===ShopState.style); if (st) list = list.filter(st.f); }
+  return list;
+}
+function renderQuickFilters() {
+  const mount = document.getElementById("quick-filters");
+  if (!mount) return;
+  const pool = baseList(true);
+  const colors = [...new Set(PRODUCTS.flatMap(p=>p.colors))];
+  const q = ShopState.q ? `<button type="button" class="qf-chip active qf-query" onclick="clearQuery()">“${escapeHTML(ShopState.q)}” <span aria-hidden="true">×</span></button>` : "";
+  mount.innerHTML = q + STYLES.map(s => {
+    const n = pool.filter(s.f).length, on = ShopState.style === s.k;
+    return `<button type="button" class="qf-chip ${on?'active':''}" ${!n && !on ? "disabled" : ""} onclick="setStyle('${s.k}')">${s.l}<small>${n}</small></button>`;
+  }).join("") + `<span class="qf-sep" aria-hidden="true"></span>` + colors.map(c =>
+    `<button type="button" class="qf-dot color-dot ${ShopState.colors.has(c)?'active':''}" data-color="${c}" style="background:${LEATHER_TONES[c].hex}" title="${LEATHER_TONES[c].name}" aria-label="${LEATHER_TONES[c].name}" onclick="toggleColor('${c}')"></button>`
+  ).join("");
+}
+function toggleMaterial(m, el) { if (ShopState.materials.has(m)) ShopState.materials.delete(m); else ShopState.materials.add(m); el.classList.toggle("active"); renderShop(); }
+function setMaxPrice(v) { ShopState.maxPrice=+v; document.getElementById("price-val").textContent=TL(+v); renderShop(); }
+function renderShop() {
+  let list = baseList(false);
+  renderQuickFilters();
   const sorters = { pop:(a,b)=>b.reviews-a.reviews, "price-asc":(a,b)=>a.price-b.price, "price-desc":(a,b)=>b.price-a.price, rating:(a,b)=>b.rating-a.rating, new:(a,b)=>(b.badge==="Yeni")-(a.badge==="Yeni") };
   list.sort(sorters[ShopState.sort]||sorters.pop);
   const grid = document.getElementById("shop-grid");
   const count = document.getElementById("result-count");
   if (count) count.textContent = `${list.length} ürün bulundu`;
-  grid.innerHTML = list.length ? list.map(productCard).join("") : `<div class="empty-state" style="grid-column:1/-1">${IC.bag}<h3>Ürün bulunamadı</h3><p>Bu kategoride henüz ürün yok. Filtreleri değiştirmeyi deneyin.</p></div>`;
+  // aranan/filtrelenen renk varsa kart o renkte açılsın ("siyah ceket" → siyah görsel)
+  const qn = norm(ShopState.q);
+  const prefColor = p => p.colors.find(c => ShopState.colors.has(c)) || (qn && p.colors.find(c => qn.includes(norm(LEATHER_TONES[c].name)) || qn.split(/\s+/).includes(norm(c))));
+  grid.innerHTML = list.length ? list.map(p => productCard(p, prefColor(p))).join("") : `<div class="empty-state" style="grid-column:1/-1">${IC.bag}<h3>Ürün bulunamadı</h3><p>${ShopState.q ? `“${escapeHTML(ShopState.q)}” için eşleşen ürün yok.` : "Bu kategoride henüz ürün yok."} Filtreleri değiştirmeyi deneyin.</p></div>`;
 }
 function toggleFilters(open){ document.querySelector(".filters")?.classList.toggle("open", open); document.querySelector(".scrim")?.classList.toggle("open", open); }
 
 /* ---- PRODUCT DETAIL ---- */
-let PDP = { product:null, color:null, size:null, qty:1 };
+let PDP = { product:null, color:null, size:null, qty:1, viewer:null, viewerLoading:false };
 function initProduct() {
   const mount = document.getElementById("pdp-root");
   if (!mount) return;
   const id = qs("id") || PRODUCTS[0].id;
   const p = PRODUCTS.find(x=>x.id===id) || PRODUCTS[0];
-  PDP.product = p; PDP.color = p.colors[0]; PDP.size = null; PDP.qty = 1;
+  const urlColor = qs("color");
+  PDP.product = p; PDP.color = p.colors.includes(urlColor) ? urlColor : p.colors[0]; PDP.size = null; PDP.qty = 1;
 
   document.getElementById("pdp-crumb").textContent = p.name;
   document.getElementById("pdp-crumb-cat").textContent = p.cat==="kadin"?"Kadın":p.cat==="erkek"?"Erkek":"Koleksiyon";
   document.getElementById("pdp-crumb-cat").href = "shop.html?cat="+p.cat;
 
+  initGallery(p);
   renderPDP();
+  initStickyBar();
   renderRelated(p);
   initTabs();
 }
 function renderPDP() {
   const p = PDP.product;
   const mainImg = p.images[PDP.color];
-  document.getElementById("pdp-main").innerHTML = `<img src="${mainImg}" alt="${p.name} - ${LEATHER_TONES[PDP.color].name}">`;
+  const photo = document.getElementById("pdp-photo");
+  if (photo) { photo.src = mainImg; photo.alt = `${p.name} - ${LEATHER_TONES[PDP.color].name}`; }
+  const note = document.getElementById("l3d-note");
+  if (note) note.textContent = `${p.material} · ${LEATHER_TONES[PDP.color].name} · temsili numune`;
+  if (PDP.viewer) PDP.viewer.setColor(LEATHER_TONES[PDP.color].hex, isSuede(p));
   document.getElementById("pdp-thumbs").innerHTML = p.colors.map(c=>`<button class="${c===PDP.color?'active':''}" onclick="setColor('${c}')"><img src="${p.images[c]}" alt="${LEATHER_TONES[c].name}"></button>`).join("");
 
   document.getElementById("pdp-name").textContent = p.name;
@@ -371,8 +609,166 @@ function renderPDP() {
     wishBtn.className = "pdp-wish-btn" + (fav ? " active" : "");
     wishBtn.innerHTML = `${IC.heart} ${fav ? "Favorilerde" : "Favorilere Ekle"}`;
   }
+  renderPassport(p);
+  renderDelivery();
+  renderStickyBar(p);
   renderReviews(p);
 }
+
+/* ---- PDP: galeri (Fotoğraf / 3D Deri) ---- */
+function isSuede(p) { return /süet/i.test(p.material || ""); }
+function initGallery(p) {
+  const main = document.getElementById("pdp-main");
+  if (!main) return;
+  main.innerHTML = `
+    <img id="pdp-photo" class="pdp-photo" alt="">
+    <div class="leather-3d" id="leather-3d" hidden>
+      <span class="l3d-hint">Sürükleyin · ışığı gezdirip dokuyu görün</span>
+      <span class="l3d-note" id="l3d-note"></span>
+    </div>
+    <div class="view-toggle" role="tablist" aria-label="Görünüm">
+      <button type="button" role="tab" class="active" aria-selected="true" data-view="photo" onclick="setPdpView('photo')">Fotoğraf</button>
+      <button type="button" role="tab" aria-selected="false" data-view="3d" onclick="setPdpView('3d')">3D Deri</button>
+    </div>`;
+}
+function setPdpView(v) {
+  const box = document.getElementById("leather-3d"), photo = document.getElementById("pdp-photo");
+  document.querySelectorAll(".view-toggle button").forEach(b => { const on = b.dataset.view === v; b.classList.toggle("active", on); b.setAttribute("aria-selected", on); });
+  box.hidden = v !== "3d"; photo.hidden = v === "3d";
+  if (v === "3d" && !PDP.viewer && !PDP.viewerLoading) {
+    PDP.viewerLoading = true; box.classList.add("loading");
+    import("./pdp3d.js?v=3").then(m => {
+      const p = PDP.product;
+      PDP.viewer = m.mountLeatherViewer(box, { hex: LEATHER_TONES[PDP.color].hex, suede: isSuede(p) });
+      box.classList.remove("loading");
+    }).catch(() => { box.classList.remove("loading"); toast("3D görünüm bu tarayıcıda açılamadı"); setPdpView("photo"); PDP.viewerLoading = false; });
+  }
+}
+
+/* ---- PDP: Deri Pasaportu — yalnızca sitede beyan edilen bilgiler.
+   Ürüne özel alanlar (usta, tabakhane, parti) ürün verisine p.passport = { usta, tabakhane, parti }
+   olarak eklenirse otomatik görünür. ---- */
+function renderPassport(p) {
+  const mount = document.getElementById("pdp-passport");
+  if (!mount) return;
+  const extra = p.passport || {};
+  const rows = [
+    ["Deri", `%100 hakiki ${p.material.toLocaleLowerCase("tr")}`],
+    ["Renk", LEATHER_TONES[PDP.color].name],
+    extra.tabakhane ? ["Tabakhane", extra.tabakhane] : ["Kaynak", "Güvenilir tabakhanelerden, doğrudan"],
+    ["Tabaklama", "Doğal tabaklama yöntemleri tercih edilir"],
+    extra.usta ? ["Usta", extra.usta] : ["Üretim", "Atölyemizde, el işçiliğiyle"],
+    extra.parti ? ["Parti No", extra.parti] : null,
+    ["Zamanla", "Yumuşar, size özel bir patina kazanır"],
+    ["Bakım", "Nemli bezle silin, deri kremiyle besleyin"],
+  ].filter(Boolean);
+  mount.innerHTML = `
+    <div class="passport-head"><span class="eyebrow">Deri Pasaportu</span><span class="passport-seal">UNDO · 1989</span></div>
+    <dl>${rows.map(([k, v]) => `<div><dt>${k}</dt><dd>${escapeHTML(v)}</dd></div>`).join("")}</dl>`;
+}
+
+/* ---- PDP: kargo tarihi (sitede beyan: 1-3 iş günü içinde kargoya verilir) ---- */
+function addBusinessDays(d, n) { const x = new Date(d); while (n > 0) { x.setDate(x.getDate() + 1); if (x.getDay() !== 0 && x.getDay() !== 6) n--; } return x; }
+function renderDelivery() {
+  const el = document.getElementById("pdp-delivery");
+  if (!el) return;
+  const by = addBusinessDays(new Date(), 3).toLocaleDateString("tr-TR", { day: "numeric", month: "long", weekday: "long" });
+  el.innerHTML = `${IC.truck}<span>Bugün sipariş verin, en geç <b>${by}</b> kargoda. Ücretsiz ve sigortalı.</span>`;
+}
+
+/* ---- PDP: sabit "Sepete Ekle" çubuğu (asıl butonlar görünmezken) ---- */
+function renderStickyBar(p) {
+  const bar = document.getElementById("pdp-sticky");
+  if (!bar) return;
+  bar.innerHTML = `
+    <img src="${p.images[PDP.color]}" alt="">
+    <div class="ps-info"><b>${p.name}</b><span>${LEATHER_TONES[PDP.color].name} · ${PDP.size ? "Beden " + PDP.size : "Beden seçilmedi"} · ${TL(p.price)}</span></div>
+    <button class="btn btn-solid" type="button" onclick="pdpAddToCart(false)">${PDP.size ? "Sepete Ekle" : "Beden Seç"}</button>`;
+}
+function initStickyBar() {
+  const actions = document.querySelector(".pdp-actions"), bar = document.getElementById("pdp-sticky");
+  if (!actions || !bar || !("IntersectionObserver" in window)) return;
+  new IntersectionObserver(([e]) => {
+    const below = e.boundingClientRect.top < 0; // butonlar yukarıda kaldı
+    bar.classList.toggle("show", !e.isIntersecting && below);
+  }).observe(actions);
+}
+
+/* ---- Beden asistanı ----
+   DİKKAT: Aşağıdaki ölçüler standart hazır giyim tablosudur (tahmini).
+   Markanın kendi kalıp ölçüleriyle değiştirilmelidir. */
+const SIZE_CHART = {
+  erkek: { cols: ["Beden","Göğüs (cm)","Bel (cm)","Önerilen kilo"], rows: [
+    ["S","92–96","78–82","60–68"], ["M","96–100","82–86","68–76"], ["L","100–106","86–92","76–85"],
+    ["XL","106–112","92–98","85–95"], ["2XL","112–118","98–104","95–106"] ],
+    byWeight: [[68,"S"],[76,"M"],[85,"L"],[95,"XL"],[999,"2XL"]] },
+  kadin: { cols: ["Beden","Göğüs (cm)","Bel (cm)","Önerilen kilo"], rows: [
+    ["XS","80–84","62–66","45–51"], ["S","84–88","66–70","51–57"], ["M","88–92","70–74","57–64"],
+    ["L","92–98","74–80","64–72"], ["XL","98–104","80–86","72–80"] ],
+    byWeight: [[51,"XS"],[57,"S"],[64,"M"],[72,"L"],[999,"XL"]] },
+};
+function chartFor(p) { return SIZE_CHART[p.cat] || SIZE_CHART.erkek; }
+function recommendSize(p, height, weight, fit) {
+  const ch = chartFor(p), order = ch.rows.map(r => r[0]);
+  let i = order.indexOf(ch.byWeight.find(([w]) => weight < w)[1]);
+  const tall = p.cat === "kadin" ? 175 : 188, short = p.cat === "kadin" ? 158 : 168;
+  if (height >= tall) i++;            // uzun boy: kol ve beden boyu için bir üst
+  if (height <= short && i > 0 && weight < ch.byWeight[i][0] - 4) i--;
+  if (fit === "rahat") i++;           // kat altına / bol kesim
+  i = Math.max(0, Math.min(order.length - 1, i));
+  let size = order[i];
+  if (!p.sizes.includes(size)) {      // üründe yoksa en yakın mevcut beden
+    const avail = p.sizes.map(s => order.indexOf(s)).filter(x => x >= 0);
+    const nearest = avail.sort((a, b) => Math.abs(a - i) - Math.abs(b - i))[0];
+    return { size: order[nearest], exact: false };
+  }
+  return { size, exact: true };
+}
+function openSizeGuide() {
+  const p = PDP.product, ch = chartFor(p);
+  let m = document.getElementById("size-modal");
+  if (!m) { m = document.createElement("div"); m.id = "size-modal"; m.className = "size-modal"; m.setAttribute("data-lenis-prevent", ""); document.body.appendChild(m); }
+  const saved = (() => { try { return JSON.parse(localStorage.getItem("undo_fit")) || {}; } catch { return {}; } })();
+  m.innerHTML = `
+    <div class="sm-scrim" onclick="closeSizeGuide()"></div>
+    <div class="sm-box" role="dialog" aria-modal="true" aria-labelledby="sm-title">
+      <button class="sm-close" type="button" onclick="closeSizeGuide()" aria-label="Kapat">${IC.close}</button>
+      <span class="eyebrow">Beden Asistanı</span>
+      <h3 id="sm-title">Bedeninizi 10 saniyede bulun</h3>
+      <form class="sm-form" onsubmit="event.preventDefault(); runSizeAdvisor()">
+        <label>Boy (cm)<input id="sm-h" type="number" inputmode="numeric" min="140" max="210" required value="${saved.h || ""}"></label>
+        <label>Kilo (kg)<input id="sm-w" type="number" inputmode="numeric" min="38" max="160" required value="${saved.w || ""}"></label>
+        <fieldset><legend>Nasıl giymeyi seversiniz?</legend>
+          <label class="sm-radio"><input type="radio" name="sm-fit" value="tam" ${saved.fit !== "rahat" ? "checked" : ""}> Tam oturan</label>
+          <label class="sm-radio"><input type="radio" name="sm-fit" value="rahat" ${saved.fit === "rahat" ? "checked" : ""}> Rahat · kat altına</label>
+        </fieldset>
+        <button class="btn btn-solid btn-block" type="submit">Bedenimi Bul</button>
+      </form>
+      <div class="sm-result" id="sm-result" aria-live="polite"></div>
+      <details class="sm-chart"><summary>Ölçü tablosu (${p.cat === "kadin" ? "Kadın" : "Erkek"})</summary>
+        <table><thead><tr>${ch.cols.map(c => `<th>${c}</th>`).join("")}</tr></thead>
+        <tbody>${ch.rows.map(r => `<tr class="${p.sizes.includes(r[0]) ? "" : "na"}">${r.map(c => `<td>${c}</td>`).join("")}</tr>`).join("")}</tbody></table>
+        <p>Öneri tahminidir; iki beden arasında kalırsanız kat altına giymek için büyük olanı seçin. 14 gün içinde ücretsiz değişim yapabilirsiniz.</p>
+      </details>
+    </div>`;
+  requestAnimationFrame(() => m.classList.add("open"));
+  document.body.style.overflow = "hidden";
+  setTimeout(() => document.getElementById(saved.h ? "sm-w" : "sm-h")?.focus(), 80);
+}
+function closeSizeGuide() { const m = document.getElementById("size-modal"); if (m) m.classList.remove("open"); document.body.style.overflow = ""; }
+function runSizeAdvisor() {
+  const p = PDP.product;
+  const h = +document.getElementById("sm-h").value, w = +document.getElementById("sm-w").value;
+  const fit = document.querySelector('input[name="sm-fit"]:checked')?.value || "tam";
+  if (!h || !w) return;
+  try { localStorage.setItem("undo_fit", JSON.stringify({ h, w, fit })); } catch {}
+  const r = recommendSize(p, h, w, fit);
+  document.getElementById("sm-result").innerHTML = `
+    <div class="sm-rec"><span>Önerimiz</span><b>${r.size}</b></div>
+    <p>${r.exact ? `${h} cm boy ve ${w} kg için ${fit === "rahat" ? "rahat kesimde" : "tam oturan kesimde"} <b>${r.size}</b> beden uygun görünüyor.` : `Önerilen beden bu üründe yok; mevcut en yakın beden <b>${r.size}</b>.`}</p>
+    <button class="btn btn-outline btn-block" type="button" onclick="setSize('${r.size}'); closeSizeGuide(); toast('${r.size} beden seçildi')">${r.size} Bedeni Seç</button>`;
+}
+document.addEventListener("keydown", e => { if (e.key === "Escape") closeSizeGuide(); });
 
 /* ---- PDP: puan & değerlendirme ---- */
 function pdpRating(p) {
@@ -437,10 +833,17 @@ function setSize(s){ PDP.size=s; renderPDP(); }
 function pdpQty(delta){ PDP.qty=Math.max(1,PDP.qty+delta); document.getElementById("pdp-qty").value=PDP.qty; }
 function pdpAddToCart(buyNow){
   const p = PDP.product;
-  if (!PDP.size) { toast("Lütfen bir beden seçin"); document.getElementById("pdp-sizes").scrollIntoView({behavior:"smooth",block:"center"}); return; }
+  if (!PDP.size) {
+    toast("Lütfen bir beden seçin");
+    const sz = document.getElementById("pdp-sizes");
+    sz.scrollIntoView({behavior:"smooth",block:"center"});
+    sz.classList.remove("attn"); void sz.offsetWidth; sz.classList.add("attn");
+    return;
+  }
   Cart.add({ id:p.id, name:p.name, price:p.price, color:PDP.color, colorName:LEATHER_TONES[PDP.color].name, size:PDP.size, qty:PDP.qty, img:p.images[PDP.color] });
-  if (buyNow) { location.href="cart.html"; return; }
-  toast(`${p.name} sepete eklendi`);
+  if (buyNow) { location.href="checkout.html"; return; }   // "Hemen Al": sepet sayfasını atla
+  bumpCart();
+  openCartDrawer(null, { id:p.id, color:PDP.color, size:PDP.size });
 }
 function renderRelated(p) {
   const mount = document.getElementById("pdp-related");
@@ -503,12 +906,12 @@ function renderSummary(context) {
   const sub = Cart.subtotal();
   const el = document.getElementById(context+"-summary");
   if (!el) return;
-  const remaining = Math.max(0, FREE_SHIP_THRESHOLD - sub);
+  const remaining = SHIP_COST === 0 ? 0 : Math.max(0, FREE_SHIP_THRESHOLD - sub); // sitede tüm siparişlerde ücretsiz kargo vaadi var
   el.innerHTML = `
     <div class="summary-row"><span>Ara Toplam</span><span>${TL(sub)}</span></div>
     <div class="summary-row"><span>Kargo</span><span>${SHIP_COST===0?"Ücretsiz":TL(SHIP_COST)}</span></div>
     <div class="summary-row total"><span>Toplam</span><span>${TL(sub+SHIP_COST)}</span></div>
-    ${remaining>0?`<div class="free-ship-note">${IC.truck} Ücretsiz kargoya ${TL(remaining)} kaldı</div>`:`<div class="free-ship-note">${IC.check} Ücretsiz kargo kazandınız</div>`}`;
+    ${remaining>0?`<div class="free-ship-note">${IC.truck} Ücretsiz kargoya ${TL(remaining)} kaldı</div>`:`<div class="free-ship-note">${IC.truck} Ücretsiz ve sigortalı kargo · 1-3 iş günü içinde kargoda</div>`}`;
 }
 
 /* ---- CHECKOUT ---- */
@@ -526,22 +929,64 @@ function initCheckout() {
     if (cu.phone && f.phone && !f.phone.value) f.phone.value = cu.phone;
     if (cu.address && f.address && !f.address.value) f.address.value = cu.address;
   }
-  const linesMount = document.getElementById("order-lines");
-  linesMount.innerHTML = items.map(i=>`
+  // bu cihazda hatırlanan iletişim/adres (kart bilgisi asla saklanmaz)
+  const f0 = document.getElementById("checkout-form");
+  const saved = (() => { try { return JSON.parse(localStorage.getItem("undo_checkout")) || null; } catch { return null; } })();
+  if (saved) {
+    ["email","firstname","lastname","phone","address","city","district","zip"].forEach(k => { if (f0[k] && !f0[k].value && saved[k]) f0[k].value = saved[k]; });
+    const rem = document.getElementById("co-remember"); if (rem) rem.checked = true;
+  }
+  const linesHTML = items.map(i=>`
     <div class="order-line">
       <div class="cart-thumb"><img src="${i.img}" alt="${i.name}"></div>
       <div class="ol-info"><h4>${i.name}</h4><span>${i.colorName} · ${i.size} · ${i.qty} adet</span></div>
       <div class="ol-price">${TL(i.price*i.qty)}</div>
     </div>`).join("");
+  document.getElementById("order-lines").innerHTML = linesHTML;
+  const mLines = document.getElementById("order-lines-mobile");
+  if (mLines) mLines.innerHTML = linesHTML + `<div class="summary-row total"><span>Toplam</span><span>${TL(Cart.subtotal()+SHIP_COST)}</span></div>`;
+  ["co-mobile-total","co-sticky-total"].forEach(id => { const el = document.getElementById(id); if (el) el.textContent = TL(Cart.subtotal()+SHIP_COST); });
   renderSummary("checkout");
-  // payment method toggle
+  // payment method toggle (kart alanları yalnızca kartta görünür)
+  const cardFields = document.getElementById("card-fields");
+  const syncPay = () => {
+    const card = f0.querySelector('input[name="pay"]:checked')?.value === "card";
+    if (cardFields) { cardFields.hidden = !card; cardFields.querySelectorAll("input").forEach(i => i.required = card); }
+  };
   document.querySelectorAll(".pay-method").forEach(pm=>{
-    pm.addEventListener("click", ()=>{ document.querySelectorAll(".pay-method").forEach(x=>x.classList.remove("active")); pm.classList.add("active"); pm.querySelector("input").checked=true; });
+    pm.addEventListener("click", ()=>{ document.querySelectorAll(".pay-method").forEach(x=>x.classList.remove("active")); pm.classList.add("active"); pm.querySelector("input").checked=true; syncPay(); });
   });
+  syncPay();
+  // kart alanı biçimlendirme
+  const cc = document.getElementById("co-cc"), exp = document.getElementById("co-exp"), cvc = document.getElementById("co-cvc");
+  if (cc) cc.addEventListener("input", () => { cc.value = cc.value.replace(/\D/g,"").slice(0,16).replace(/(\d{4})(?=\d)/g,"$1 "); });
+  if (exp) exp.addEventListener("input", () => { const d = exp.value.replace(/\D/g,"").slice(0,4); exp.value = d.length > 2 ? d.slice(0,2)+"/"+d.slice(2) : d; });
+  if (cvc) cvc.addEventListener("input", () => { cvc.value = cvc.value.replace(/\D/g,"").slice(0,4); });
+  // hatalı alan: kırmızı çerçeve + yazınca temizle
+  f0.querySelectorAll("input[required]").forEach(i => i.addEventListener("input", () => i.closest(".field")?.classList.remove("invalid")));
+  // mobil sabit buton: asıl buton görünürken gizle
+  const sticky = document.getElementById("co-sticky"), placeBtn = document.getElementById("place-order");
+  if (sticky && "IntersectionObserver" in window) new IntersectionObserver(([e]) => sticky.classList.toggle("hide", e.isIntersecting)).observe(placeBtn);
+  f0.addEventListener("submit", e => { e.preventDefault(); placeBtn.click(); });
   document.getElementById("place-order").addEventListener("click", (e)=>{
     e.preventDefault();
     const form = document.getElementById("checkout-form");
-    if (!form.checkValidity()) { form.reportValidity(); return; }
+    const bad = [...form.querySelectorAll("input[required]")].filter(i => !i.checkValidity());
+    form.querySelectorAll(".field.invalid").forEach(x => x.classList.remove("invalid"));
+    if (bad.length) {
+      bad.forEach(i => i.closest(".field")?.classList.add("invalid"));
+      bad[0].scrollIntoView({ behavior:"smooth", block:"center" });
+      setTimeout(() => bad[0].focus({ preventScroll:true }), 300);
+      toast(bad.length === 1 ? "Lütfen işaretli alanı doldurun" : `Lütfen işaretli ${bad.length} alanı doldurun`);
+      return;
+    }
+    const remember = document.getElementById("co-remember");
+    try {
+      if (remember?.checked) {
+        const keep = {}; ["email","firstname","lastname","phone","address","city","district","zip"].forEach(k => { if (form[k]) keep[k] = form[k].value; });
+        localStorage.setItem("undo_checkout", JSON.stringify(keep));
+      } else localStorage.removeItem("undo_checkout");
+    } catch {}
     // siparişi oluştur ve kaydet
     const order = {
       no: Orders.genNo(),
@@ -549,7 +994,7 @@ function initCheckout() {
       email: (form.email?.value || Auth.current()?.email || "").trim().toLowerCase(),
       name: [form.firstname?.value, form.lastname?.value].filter(Boolean).join(" ").trim() || (Auth.current()?.name || "Misafir"),
       phone: form.phone?.value || "",
-      address: [form.address?.value, form.city?.value].filter(Boolean).join(", "),
+      address: [form.address?.value, form.district?.value, form.city?.value].filter(Boolean).join(", "),
       items: Cart.read(),
       total: Cart.subtotal(),
     };
@@ -567,6 +1012,8 @@ function initCheckout() {
           <a href="account.html?tab=track&no=${order.no}" class="btn btn-outline">Siparişi Takip Et</a>
         </div>
       </div>`;
+    sticky?.remove();
+    document.querySelectorAll(".co-steps li").forEach((li, i) => { li.classList.toggle("done", i < 2); li.classList.toggle("current", i === 2); });
     updateCartCount();
     window.scrollTo({top:0,behavior:"smooth"});
   });

@@ -8,7 +8,13 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,400;0,500;0,600;1,400;1,500&family=Inter:wght@400;500;600;700&family=Jost:wght@300;400;500&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="css/style.css">
+<link rel="stylesheet" href="css/style.css?v=8">
+<script type="importmap">
+{ "imports": {
+  "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+  "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
+} }
+</script>
 </head>
 <body data-page="product" data-nav="">
 <div id="site-header"></div>
@@ -38,7 +44,7 @@
       <div class="opt-label">Renk <span id="pdp-colorname"></span></div>
       <div class="color-select" id="pdp-colors"></div>
 
-      <div class="opt-label">Beden <a href="#" style="float:right;font-weight:400;text-transform:none;letter-spacing:0;color:var(--tan);font-size:12px" onclick="event.preventDefault();toast('Beden rehberi yakında')">Beden Rehberi</a></div>
+      <div class="opt-label">Beden <button type="button" class="size-guide-link" onclick="openSizeGuide()">Bedenimi Bul · Ölçü Tablosu</button></div>
       <div class="size-select" id="pdp-sizes"></div>
 
       <div class="qty-row">
@@ -53,6 +59,7 @@
         <button class="btn btn-solid btn-block" onclick="pdpAddToCart(false)">Sepete Ekle</button>
         <button class="btn btn-outline btn-block" onclick="pdpAddToCart(true)">Hemen Al</button>
       </div>
+      <p class="pdp-delivery" id="pdp-delivery"></p>
       <button class="pdp-wish-btn" id="pdp-wish" onclick="pdpToggleWish()"></button>
 
       <div class="pdp-assurances">
@@ -60,6 +67,8 @@
         <div class="assurance"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M3 12a9 9 0 0 1 15-6.7L21 8"/><path d="M21 3v5h-5"/><path d="M21 12a9 9 0 0 1-15 6.7L3 16"/><path d="M3 21v-5h5"/></svg><div><h5>14 Gün İade</h5><p>Kolay değişim</p></div></div>
         <div class="assurance"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M12 3l7 3v6c0 5-3.5 8-7 9-3.5-1-7-4-7-9V6z"/></svg><div><h5>2 Yıl Garanti</h5><p>Ustalık güvencesi</p></div></div>
       </div>
+
+      <section class="passport" id="pdp-passport" aria-label="Deri Pasaportu"></section>
     </div>
   </div>
 
@@ -91,9 +100,11 @@
   </section>
 </div>
 
+<div class="pdp-sticky" id="pdp-sticky" aria-label="Hızlı satın alma"></div>
+
 <div id="site-footer"></div>
 <script src="js/products.js"></script>
 <script src="js/auth.js"></script>
-<script src="js/app.js"></script>
+<script src="js/app.js?v=7"></script>
 </body>
 </html>

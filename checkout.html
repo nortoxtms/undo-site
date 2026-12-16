@@ -7,53 +7,65 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,400;0,500;0,600;1,400;1,500&family=Inter:wght@400;500;600;700&family=Jost:wght@300;400;500&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="css/style.css">
+<link rel="stylesheet" href="css/style.css?v=8">
 </head>
 <body data-page="checkout" data-nav="">
 <div id="site-header"></div>
 
-<div class="page-hero">
+<div class="page-hero checkout-hero">
   <div class="wrap">
-    <h1>Ödeme</h1>
-    <p>Güvenli ödeme — 256-bit SSL ile korunmaktadır.</p>
+    <ol class="co-steps" aria-label="Sipariş adımları">
+      <li class="done"><a href="cart.html">Sepet</a></li>
+      <li class="current" aria-current="step">Bilgiler &amp; Ödeme</li>
+      <li>Onay</li>
+    </ol>
+    <h1>Güvenli Ödeme</h1>
+    <p>Tek sayfa, üye olmadan. 256-bit SSL ile korunmaktadır.</p>
   </div>
 </div>
 
 <div class="wrap" id="checkout-root">
-  <form class="checkout-layout" id="checkout-form">
+  <!-- mobil: sipariş özeti üstte, katlanır -->
+  <details class="co-mobile-summary" id="co-mobile-summary">
+    <summary><span>Sipariş özetini göster</span><b id="co-mobile-total"></b></summary>
+    <div id="order-lines-mobile"></div>
+  </details>
+
+  <form class="checkout-layout" id="checkout-form" autocomplete="on" novalidate>
     <div>
       <div class="form-section">
-        <h3><span class="num">1</span> İletişim Bilgileri</h3>
+        <h3><span class="num">1</span> İletişim</h3>
         <div class="form-grid">
-          <div class="field full"><label>E-posta</label><input type="email" name="email" required placeholder="ornek@eposta.com"></div>
-          <div class="field"><label>Ad</label><input type="text" name="firstname" required placeholder="Adınız"></div>
-          <div class="field"><label>Soyad</label><input type="text" name="lastname" required placeholder="Soyadınız"></div>
-          <div class="field full"><label>Telefon</label><input type="tel" name="phone" required placeholder="+90 5xx xxx xx xx"></div>
+          <div class="field full"><label for="co-email">E-posta</label><input id="co-email" type="email" name="email" required autocomplete="email" inputmode="email" placeholder="ornek@eposta.com"><small class="hint">Sipariş onayı ve kargo takibi bu adrese gelir.</small></div>
+          <div class="field"><label for="co-first">Ad</label><input id="co-first" type="text" name="firstname" required autocomplete="given-name" placeholder="Adınız"></div>
+          <div class="field"><label for="co-last">Soyad</label><input id="co-last" type="text" name="lastname" required autocomplete="family-name" placeholder="Soyadınız"></div>
+          <div class="field full"><label for="co-phone">Telefon</label><input id="co-phone" type="tel" name="phone" required autocomplete="tel" inputmode="tel" placeholder="+90 5xx xxx xx xx"><small class="hint">Yalnızca teslimat için kurye arayabilir.</small></div>
         </div>
       </div>
 
       <div class="form-section">
         <h3><span class="num">2</span> Teslimat Adresi</h3>
         <div class="form-grid">
-          <div class="field full"><label>Adres</label><input type="text" name="address" required placeholder="Mahalle, cadde, sokak, no"></div>
-          <div class="field"><label>Şehir</label><input type="text" name="city" required placeholder="İstanbul"></div>
-          <div class="field"><label>İlçe</label><input type="text" required placeholder="Kadıköy"></div>
-          <div class="field"><label>Posta Kodu</label><input type="text" required placeholder="34000"></div>
-          <div class="field"><label>Ülke</label><select><option>Türkiye</option><option>Kıbrıs</option></select></div>
+          <div class="field full"><label for="co-address">Adres</label><input id="co-address" type="text" name="address" required autocomplete="street-address" placeholder="Mahalle, cadde, sokak, no, daire"></div>
+          <div class="field"><label for="co-city">Şehir</label><input id="co-city" type="text" name="city" required autocomplete="address-level1" placeholder="İstanbul"></div>
+          <div class="field"><label for="co-district">İlçe</label><input id="co-district" type="text" name="district" required autocomplete="address-level2" placeholder="Kadıköy"></div>
+          <div class="field"><label for="co-zip">Posta Kodu <em>(isteğe bağlı)</em></label><input id="co-zip" type="text" name="zip" autocomplete="postal-code" inputmode="numeric" placeholder="34000"></div>
+          <div class="field"><label for="co-country">Ülke</label><select id="co-country" name="country" autocomplete="country-name"><option>Türkiye</option><option>Kıbrıs</option></select></div>
         </div>
       </div>
 
       <div class="form-section">
-        <h3><span class="num">3</span> Ödeme Yöntemi</h3>
-        <label class="pay-method active"><input type="radio" name="pay" checked> <span class="pm-label">Kredi / Banka Kartı</span></label>
-        <div class="form-grid" style="margin:6px 0 12px">
-          <div class="field full"><label>Kart Numarası</label><input type="text" placeholder="0000 0000 0000 0000"></div>
-          <div class="field"><label>Son Kullanma</label><input type="text" placeholder="AA/YY"></div>
-          <div class="field"><label>CVV</label><input type="text" placeholder="123"></div>
+        <h3><span class="num">3</span> Ödeme</h3>
+        <label class="pay-method active"><input type="radio" name="pay" value="card" checked> <span class="pm-label">Kredi / Banka Kartı</span><span class="pm-tags">Visa · Mastercard · Troy</span></label>
+        <div class="form-grid card-fields" id="card-fields">
+          <div class="field full"><label for="co-cc">Kart Numarası</label><input id="co-cc" type="text" name="ccnum" autocomplete="cc-number" inputmode="numeric" maxlength="19" placeholder="0000 0000 0000 0000"></div>
+          <div class="field"><label for="co-exp">Son Kullanma</label><input id="co-exp" type="text" name="ccexp" autocomplete="cc-exp" inputmode="numeric" maxlength="5" placeholder="AA/YY"></div>
+          <div class="field"><label for="co-cvc">CVV</label><input id="co-cvc" type="text" name="cccvc" autocomplete="cc-csc" inputmode="numeric" maxlength="4" placeholder="123"></div>
         </div>
-        <label class="pay-method"><input type="radio" name="pay"> <span class="pm-label">Havale / EFT</span></label>
-        <label class="pay-method"><input type="radio" name="pay"> <span class="pm-label">Kapıda Ödeme</span></label>
-        <p style="font-size:12px;color:var(--text-mute);margin-top:14px">Bu bir demo mağazasıdır. Gerçek bir ödeme alınmaz; kart bilgileriniz hiçbir yere gönderilmez.</p>
+        <label class="pay-method"><input type="radio" name="pay" value="eft"> <span class="pm-label">Havale / EFT</span></label>
+        <label class="pay-method"><input type="radio" name="pay" value="cod"> <span class="pm-label">Kapıda Ödeme</span></label>
+        <label class="co-remember"><input type="checkbox" id="co-remember"> İletişim ve adres bilgilerimi bu cihazda hatırla <small>(kart bilgileri asla kaydedilmez)</small></label>
+        <p class="co-demo">Bu bir demo mağazasıdır. Gerçek bir ödeme alınmaz; kart bilgileriniz hiçbir yere gönderilmez.</p>
       </div>
     </div>
 
@@ -61,16 +73,25 @@
       <h3>Siparişiniz</h3>
       <div id="order-lines" style="margin-bottom:18px"></div>
       <div id="checkout-summary"></div>
-      <button class="btn btn-solid btn-block" id="place-order" style="margin-top:22px">Siparişi Tamamla</button>
-      <a href="cart.html" class="btn btn-outline btn-block" style="margin-top:10px">Sepete Dön</a>
-      <p style="font-size:11px;color:var(--text-mute);text-align:center;margin-top:16px">Siparişi tamamlayarak <a href="#" style="color:var(--tan)">satış sözleşmesini</a> kabul etmiş olursunuz.</p>
+      <button class="btn btn-solid btn-block co-submit" id="place-order" type="submit">Siparişi Tamamla</button>
+      <ul class="co-trust">
+        <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><rect x="5" y="11" width="14" height="10" rx="1.5"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>256-bit SSL · 3D Secure</li>
+        <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M3 12a9 9 0 0 1 15-6.7L21 8"/><path d="M21 3v5h-5"/><path d="M21 12a9 9 0 0 1-15 6.7L3 16"/><path d="M3 21v-5h5"/></svg>14 gün içinde ücretsiz iade</li>
+        <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M3 7h11v9H3zM14 10h4l3 3v3h-7z"/><circle cx="7" cy="18" r="1.8"/><circle cx="17.5" cy="18" r="1.8"/></svg>Ücretsiz, sigortalı kargo</li>
+        <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M12 3l7 3v6c0 5-3.5 8-7 9-3.5-1-7-4-7-9V6z"/><path d="M9 12l2 2 4-4"/></svg>%100 hakiki deri · 1989'dan beri</li>
+      </ul>
+      <a href="cart.html" class="co-back">← Sepete dön</a>
+      <p style="font-size:11px;color:var(--text-mute);text-align:center;margin-top:14px">Siparişi tamamlayarak <a href="#" style="color:var(--tan)">satış sözleşmesini</a> kabul etmiş olursunuz.</p>
     </aside>
   </form>
 </div>
 
+<!-- mobil: sabit "Siparişi Tamamla" -->
+<div class="co-sticky" id="co-sticky"><div><span>Toplam</span><b id="co-sticky-total"></b></div><button class="btn btn-solid" type="button" onclick="document.getElementById('place-order').click()">Siparişi Tamamla</button></div>
+
 <div id="site-footer"></div>
 <script src="js/products.js"></script>
 <script src="js/auth.js"></script>
-<script src="js/app.js"></script>
+<script src="js/app.js?v=7"></script>
 </body>
 </html>
