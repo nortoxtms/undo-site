@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<script src="js/i18n.js"></script>
+<script src="js/i18n.js?v=9"></script>
 <title>UNDO — Hakiki Deri Ceket & Palto</title>
 <meta name="description" content="35 yıllık ustalık. Zamansız stil. Hakiki deriden el yapımı ceket, palto ve deri giyim koleksiyonu.">
 <link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
@@ -11,25 +11,44 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,400;0,500;0,600;1,400;1,500&family=Inter:wght@400;500;600;700&family=Jost:wght@300;400;500&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="css/style.css">
+<link rel="stylesheet" href="css/style.css?v=11">
 </head>
 <body data-page="home" data-nav="">
 <div id="site-header"></div>
 
-<!-- HERO -->
-<section class="hero">
-  <div class="hero-bg" id="hero-bg"></div>
-  <div class="hero-inner">
-    <div class="hero-copy">
-      <span class="eyebrow" style="color:var(--caramel)">1989'dan bu yana</span>
-      <h1>35 Yıllık Ustalık.<span class="thin">Zamansız Stil.</span></h1>
-      <p>Gerçek deri, modern tasarım. Sizinle buluşuyor.</p>
-      <div class="hero-cta">
-        <a href="shop.html" class="btn btn-solid">Alışverişe Başla</a>
-        <a href="about.html" class="btn btn-ghost-dark">Hikayemiz</a>
+<!-- 3D GİRİŞ: deri parçaları → ceket (js/intro3d.js). WebGL yoksa hero görseli + metin gösterilir. -->
+<section class="intro" id="intro" aria-label="UNDO — hakiki deriden ceket">
+  <div class="intro-fallback" id="hero-bg"></div>
+  <canvas id="intro-canvas" aria-hidden="true"></canvas>
+  <div class="intro-shade" aria-hidden="true"></div>
+
+  <ol class="intro-steps" aria-hidden="true">
+    <li class="intro-step"><span>01</span>Seçim<em>Her deri, tek tek elden geçirilir.</em></li>
+    <li class="intro-step"><span>02</span>Kesim<em>Kalıba göre, usta elinde kesilir.</em></li>
+    <li class="intro-step"><span>03</span>Dikiş<em>Her parça sabırla birleştirilir.</em></li>
+  </ol>
+
+  <div class="intro-copy">
+    <div class="wrap">
+      <span class="eyebrow">1989'dan bu yana · 3 kuşak ustalık</span>
+      <h1>Hakiki deri.<span class="thin">Bir ömürlük ceket.</span></h1>
+      <p>Kullandıkça yumuşayan, size özel bir patina kazanan parçalar — 35 yıllık atölye ustalığıyla.</p>
+      <div class="intro-cta">
+        <a href="shop.html?cat=kadin" class="btn btn-solid">Kadın</a>
+        <a href="shop.html?cat=erkek" class="btn btn-solid">Erkek</a>
+        <a href="shop.html" class="btn btn-ghost-dark">Tüm Koleksiyon</a>
+      </div>
+      <div class="intro-tones" role="group" aria-label="Deri rengini değiştir">
+        <button data-tone="konyak" title="Konyak" class="active" style="--c:#8a4c25" aria-label="Konyak"></button>
+        <button data-tone="kahve" title="Koyu Kahve" style="--c:#4a3020" aria-label="Koyu Kahve"></button>
+        <button data-tone="siyah" title="Siyah" style="--c:#1b1815" aria-label="Siyah"></button>
+        <span class="intro-tone-name">Konyak</span><span class="intro-hint">· Döndürmek için sürükleyin</span>
       </div>
     </div>
   </div>
+
+  <button class="intro-skip" type="button">Atla</button>
+  <div class="intro-scroll" aria-hidden="true"><span></span></div>
 </section>
 
 <!-- FEATURES -->
@@ -62,6 +81,29 @@
     <div class="product-grid cols-4 reveal" id="home-products"></div>
     <div class="center" style="margin-top:48px">
       <a href="shop.html" class="btn btn-outline">Tüm Ürünleri Gör</a>
+    </div>
+  </div>
+</section>
+
+<!-- ZANAAT: bir ceketin yolculuğu (girişteki 3D anlatının devamı) -->
+<section class="section craft">
+  <div class="wrap">
+    <div class="craft-head reveal">
+      <span class="eyebrow">Ustalığın Kanıtı</span>
+      <h2>Bir ceketin yolculuğu</h2>
+      <p>Deriyi güvenilir tabakhanelerden kendimiz seçer, atölyemizde keser ve dikeriz. Aracı yok, ödün yok.</p>
+    </div>
+    <ol class="craft-steps reveal">
+      <li><span class="n">01</span><h3>Seçim</h3><p>%100 hakiki dana, kuzu ve koyun derisi. Her parti tek tek elden geçirilir.</p></li>
+      <li><span class="n">02</span><h3>Kesim</h3><p>Kalıplar usta elinde, derinin doğal dokusu gözetilerek kesilir.</p></li>
+      <li><span class="n">03</span><h3>Dikiş</h3><p>Her ceket, üç kuşaktır değişmeyen özenle tek tek dikilir.</p></li>
+      <li><span class="n">04</span><h3>Patina</h3><p>Kullandıkça yumuşar ve size özel bir karakter kazanır — bir sezonluk değil, bir ömürlük.</p></li>
+    </ol>
+    <div class="craft-stats reveal">
+      <div><b>1989</b><span>Küçük bir atölyede başladık</span></div>
+      <div><b>3</b><span>Kuşak ustalık</span></div>
+      <div><b>%100</b><span>Hakiki deri</span></div>
+      <div><b>120k+</b><span>Mutlu müşteri</span></div>
     </div>
   </div>
 </section>
@@ -102,9 +144,29 @@
 
 <div id="site-footer"></div>
 
-<script src="js/products.js"></script>
-<script src="js/auth.js"></script>
-<script src="js/app.js"></script>
+<script type="importmap">
+{ "imports": {
+  "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+  "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
+} }
+</script>
+<script type="module" src="js/intro3d.js?v=4"></script>
+<script type="module">
+  // akıcı (ağırlıklı) kaydırma — hareket azaltma tercihine saygı
+  if (!matchMedia("(prefers-reduced-motion: reduce)").matches) {
+    import("https://cdn.jsdelivr.net/npm/lenis@1.1.20/dist/lenis.mjs").then(({ default: Lenis }) => {
+      const lenis = new Lenis({ lerp: 0.085, smoothWheel: true });
+      const raf = t => { lenis.raf(t); requestAnimationFrame(raf); }; requestAnimationFrame(raf);
+    }).catch(() => {});
+  }
+</script>
+<script>
+  // 3D modülü yüklenemezse (ağ / WebGL yok) statik hero'ya düş
+  setTimeout(() => { if (!window.__undoIntroStarted) document.getElementById("intro").classList.add("is-static","is-done"); }, 4500);
+</script>
+<script src="js/products.js?v=9"></script>
+<script src="js/auth.js?v=9"></script>
+<script src="js/app.js?v=9"></script>
 <script>
   // hero görseli
   document.getElementById("hero-bg").innerHTML = `<img src="${ASSETS.hero}" alt="">`;
