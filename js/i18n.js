@@ -267,6 +267,7 @@ const DICT = { en: {
   "Koyun Derisi": "Sheepskin",
   "Siyah": "Black",
   "Koyu Kahve": "Dark Brown",
+  "Eskitme Kahve": "Distressed Brown",
   "Taba": "Tan",
   "Konyak": "Cognac",
   "Bordo": "Burgundy",
