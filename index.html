@@ -4,6 +4,31 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <script src="js/i18n.js?v=9"></script>
+<script>
+  // 3D giriş oynarken: tam ekran, üst menü gizli, kaydırma kilitli. Bitince ya da "Atla" ile açılır.
+  (function () {
+    var d = document.documentElement;
+    if (location.hash) return;
+    d.classList.add("intro-playing");
+    if ("scrollRestoration" in history) history.scrollRestoration = "manual";
+    window.scrollTo(0, 0);
+    // kilitliyken hiçbir yol (sayfa içi arama, odak sıçraması) sayfayı kaydıramasın
+    window.addEventListener("scroll", function () {
+      if ((d.classList.contains("intro-playing") || d.classList.contains("intro-settling")) && window.scrollY) window.scrollTo(0, 0);
+    }, { passive: true });
+    window.__undoIntroUnlock = function () {
+      if (!d.classList.contains("intro-playing")) return;
+      var hdr = document.getElementById("site-header");
+      d.style.setProperty("--hdr-h", (hdr ? hdr.offsetHeight : 108) + "px");
+      d.classList.add("intro-settling"); d.classList.remove("intro-playing");
+      setTimeout(function () {
+        d.classList.remove("intro-settling");
+        if (window.__lenis) window.__lenis.start();
+      }, 950);
+    };
+    setTimeout(window.__undoIntroUnlock, 30000); // emniyet: ne olursa olsun kilidi aç
+  })();
+</script>
 <title>UNDO — Hakiki Deri Ceket & Palto</title>
 <meta name="description" content="35 yıllık ustalık. Zamansız stil. Hakiki deriden el yapımı ceket, palto ve deri giyim koleksiyonu.">
 <link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
@@ -11,7 +36,9 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,400;0,500;0,600;1,400;1,500&family=Inter:wght@400;500;600;700&family=Jost:wght@300;400;500&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="css/style.css?v=11">
+<link rel="stylesheet" href="css/style.css?v=12">
+<link rel="preload" href="assets/3d/ceket.glb?v=3" as="fetch" crossorigin media="(min-width: 761px)">
+<link rel="preload" href="assets/3d/ceket-mobil.glb?v=3" as="fetch" crossorigin media="(max-width: 760px)">
 </head>
 <body data-page="home" data-nav="">
 <div id="site-header"></div>
@@ -39,10 +66,10 @@
         <a href="shop.html" class="btn btn-ghost-dark">Tüm Koleksiyon</a>
       </div>
       <div class="intro-tones" role="group" aria-label="Deri rengini değiştir">
-        <button data-tone="konyak" title="Konyak" class="active" style="--c:#8a4c25" aria-label="Konyak"></button>
-        <button data-tone="kahve" title="Koyu Kahve" style="--c:#4a3020" aria-label="Koyu Kahve"></button>
+        <button data-tone="kahve" title="Eskitme Kahve" class="active" style="--c:#3a2416" aria-label="Eskitme Kahve"></button>
+        <button data-tone="konyak" title="Konyak" style="--c:#8a4c25" aria-label="Konyak"></button>
         <button data-tone="siyah" title="Siyah" style="--c:#1b1815" aria-label="Siyah"></button>
-        <span class="intro-tone-name">Konyak</span><span class="intro-hint">· Döndürmek için sürükleyin</span>
+        <span class="intro-tone-name">Eskitme Kahve</span><span class="intro-hint">· Döndürmek için sürükleyin</span>
       </div>
     </div>
   </div>
@@ -150,19 +177,22 @@
   "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
 } }
 </script>
-<script type="module" src="js/intro3d.js?v=4"></script>
+<script type="module" src="js/intro3d.js?v=7"></script>
 <script type="module">
   // akıcı (ağırlıklı) kaydırma — hareket azaltma tercihine saygı
   if (!matchMedia("(prefers-reduced-motion: reduce)").matches) {
     import("https://cdn.jsdelivr.net/npm/lenis@1.1.20/dist/lenis.mjs").then(({ default: Lenis }) => {
       const lenis = new Lenis({ lerp: 0.085, smoothWheel: true });
+      window.__lenis = lenis;
+      const dc = document.documentElement.classList;
+      if (dc.contains("intro-playing") || dc.contains("intro-settling")) lenis.stop();
       const raf = t => { lenis.raf(t); requestAnimationFrame(raf); }; requestAnimationFrame(raf);
     }).catch(() => {});
   }
 </script>
 <script>
   // 3D modülü yüklenemezse (ağ / WebGL yok) statik hero'ya düş
-  setTimeout(() => { if (!window.__undoIntroStarted) document.getElementById("intro").classList.add("is-static","is-done"); }, 4500);
+  setTimeout(() => { if (!window.__undoIntroStarted) { document.getElementById("intro").classList.add("is-static","is-done"); window.__undoIntroUnlock && window.__undoIntroUnlock(); } }, 4500);
 </script>
 <script src="js/products.js?v=9"></script>
 <script src="js/auth.js?v=9"></script>
